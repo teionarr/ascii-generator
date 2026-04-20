@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASCII Art Generator</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0a0a0a;
+      color: #d0d0d0;
+      font-family: "JetBrains Mono", "SF Mono", "Menlo", monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px 80px;
+    }
+
+    h1 {
+      font-size: 1.2rem;
+      letter-spacing: 0.15em;
+      color: #888;
+      text-transform: uppercase;
+      margin-bottom: 36px;
+    }
+
+    .panel {
+      background: #111;
+      border: 1px solid #222;
+      border-radius: 8px;
+      padding: 28px 32px;
+      width: 100%;
+      max-width: 560px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    /* ── Upload zone ── */
+    .upload-zone {
+      border: 2px dashed #333;
+      border-radius: 6px;
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: #555;
+      background: #161616;
+    }
+    .upload-zone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer;
+    }
+    .upload-zone .label {
+      font-size: 0.8rem;
+      color: #555;
+      pointer-events: none;
+    }
+    .upload-zone .preview {
+      max-width: 100%;
+      max-height: 180px;
+      object-fit: contain;
+      border-radius: 4px;
+      display: none;
+    }
+    .upload-zone.has-file .label { display: none; }
+    .upload-zone.has-file .preview { display: block; margin: 0 auto; }
+
+    /* ── Controls ── */
+    .control { display: flex; flex-direction: column; gap: 6px; }
+    .control label {
+      font-size: 0.72rem;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      display: flex;
+      justify-content: space-between;
+    }
+    .control label span { color: #aaa; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 3px;
+      background: #2a2a2a;
+      border-radius: 2px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: #c0c0c0;
+      cursor: pointer;
+    }
+
+    /* ── Preset chips ── */
+    .preset-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .preset {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 4px;
+      color: #666;
+      font-family: inherit;
+      font-size: 0.68rem;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+    .preset:hover { border-color: #555; color: #aaa; }
+    .preset.active {
+      border-color: #555;
+      color: #ccc;
+      background: #252525;
+    }
+
+    input[type="text"] {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 4px;
+      color: #d0d0d0;
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 8px 12px;
+      width: 100%;
+      letter-spacing: 0.15em;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input[type="text"]:focus { border-color: #555; }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.78rem;
+      color: #666;
+    }
+    .checkbox-row input[type="checkbox"] { accent-color: #888; width: 14px; height: 14px; }
+
+    /* ── Button ── */
+    button[type="submit"] {
+      width: 100%;
+      padding: 12px;
+      background: #1e1e1e;
+      border: 1px solid #333;
+      border-radius: 6px;
+      color: #ccc;
+      font-family: inherit;
+      font-size: 0.8rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button[type="submit"]:hover { background: #282828; border-color: #444; }
+    button[type="submit"]:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ── Result ── */
+    #result-section {
+      width: 100%;
+      max-width: 900px;
+      margin-top: 40px;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    #result-section.visible { display: flex; }
+
+    #result-img {
+      max-width: 100%;
+      border-radius: 6px;
+      image-rendering: pixelated;
+    }
+
+    .download-btn {
+      padding: 10px 28px;
+      background: transparent;
+      border: 1px solid #444;
+      border-radius: 6px;
+      color: #aaa;
+      font-family: inherit;
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      text-decoration: none;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .download-btn:hover { border-color: #888; color: #ddd; }
+
+    /* ── Spinner ── */
+    .spinner {
+      width: 20px; height: 20px;
+      border: 2px solid #333;
+      border-top-color: #888;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+      margin: 0 auto;
+    }
+    .spinner.visible { display: block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-msg { color: #c05050; font-size: 0.8rem; display: none; }
+    .error-msg.visible { display: block; }
+  </style>
+</head>
+<body>
+
+<h1>ASCII Art Generator</h1>
+
+<div class="panel">
+  <div class="upload-zone" id="upload-zone">
+    <input type="file" id="file-input" accept="image/*" />
+    <img class="preview" id="preview-img" alt="preview" />
+    <div class="label">Click or drag an image here</div>
+  </div>
+
+  <div class="control">
+    <label>Cell size (px) <span id="cell-val">12</span></label>
+    <input type="range" id="cell-size" min="4" max="48" value="12" step="1" />
+  </div>
+
+  <div class="control">
+    <label>Darkness threshold <span id="thresh-val">20</span></label>
+    <input type="range" id="threshold" min="0" max="120" value="20" step="1" />
+  </div>
+
+  <div class="control">
+    <label>Character set <span style="color:#444;font-size:0.68rem">dense→light</span></label>
+    <div class="preset-row" id="preset-row">
+      <button class="preset active" data-chars="@80GCLft1i." title="Balanced 10-level ramp — good general-purpose default">Standard</button>
+      <button class="preset" data-chars="█▓▒░·" title="Unicode block elements — smooth tonal gradient, almost pixel-art feel">Blocks</button>
+      <button class="preset" data-chars="$@B%8&WM#*oahkbdpwmZO0QCJYXzcvunxrjft/|()1{}[]?-+~i!l;:,&quot;^'." title="Paul Bourke's classic 65-level density ramp — maximum tonal detail">Detailed</button>
+      <button class="preset" data-chars="#+-." title="Only 4 levels — bold, high-contrast graphic poster look">Minimal</button>
+      <button class="preset" data-chars="10" title="Two symbols — clean digital / Matrix aesthetic">Binary</button>
+    </div>
+    <input type="text" id="chars" value="@80GCLft1i." maxlength="80" />
+  </div>
+
+  <div class="checkbox-row">
+    <input type="checkbox" id="invert-map" />
+    <label for="invert-map">Invert brightness map (light pixels → light chars)</label>
+  </div>
+
+  <button type="submit" id="generate-btn" disabled>Generate</button>
+  <div class="spinner" id="spinner"></div>
+  <div class="error-msg" id="error-msg"></div>
+</div>
+
+<section id="result-section">
+  <img id="result-img" alt="result" />
+  <a class="download-btn" id="download-btn" download="ascii_art.png">Download PNG</a>
+</section>
+
+<script>
+  const fileInput  = document.getElementById('file-input');
+  const uploadZone = document.getElementById('upload-zone');
+  const previewImg = document.getElementById('preview-img');
+  const generateBtn = document.getElementById('generate-btn');
+  const cellSlider  = document.getElementById('cell-size');
+  const threshSlider = document.getElementById('threshold');
+  const cellVal    = document.getElementById('cell-val');
+  const threshVal  = document.getElementById('thresh-val');
+  const charsInput = document.getElementById('chars');
+  const invertCheck = document.getElementById('invert-map');
+  const spinner    = document.getElementById('spinner');
+  const errorMsg   = document.getElementById('error-msg');
+  const resultSection = document.getElementById('result-section');
+  const resultImg  = document.getElementById('result-img');
+  const downloadBtn = document.getElementById('download-btn');
+
+  const presetRow  = document.getElementById('preset-row');
+
+  let selectedFile = null;
+
+  // ── Preset chip logic ──
+  presetRow.addEventListener('click', e => {
+    const btn = e.target.closest('.preset');
+    if (!btn) return;
+    // Set active state
+    presetRow.querySelectorAll('.preset').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    // Populate the text input
+    charsInput.value = btn.dataset.chars;
+  });
+
+  // If user manually edits the text, deactivate presets (it's now "custom")
+  charsInput.addEventListener('input', () => {
+    const val = charsInput.value;
+    let matched = false;
+    presetRow.querySelectorAll('.preset').forEach(b => {
+      if (b.dataset.chars === val) { b.classList.add('active'); matched = true; }
+      else b.classList.remove('active');
+    });
+  });
+
+  // Drag & drop
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) setFile(file);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) setFile(fileInput.files[0]);
+  });
+
+  function setFile(file) {
+    selectedFile = file;
+    const url = URL.createObjectURL(file);
+    previewImg.src = url;
+    uploadZone.classList.add('has-file');
+    generateBtn.disabled = false;
+  }
+
+  // Slider labels
+  cellSlider.addEventListener('input', () => cellVal.textContent = cellSlider.value);
+  threshSlider.addEventListener('input', () => threshVal.textContent = threshSlider.value);
+
+  // Generate
+  generateBtn.addEventListener('click', async () => {
+    if (!selectedFile) return;
+
+    generateBtn.disabled = true;
+    spinner.classList.add('visible');
+    errorMsg.classList.remove('visible');
+    resultSection.classList.remove('visible');
+
+    const form = new FormData();
+    form.append('file', selectedFile);
+    form.append('cell_size', cellSlider.value);
+    form.append('threshold', threshSlider.value);
+    form.append('chars', charsInput.value || '@80GCLft1i.');
+    form.append('invert_map', invertCheck.checked);
+
+    try {
+      const res = await fetch('/generate', { method: 'POST', body: form });
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(txt || `Server error ${res.status}`);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      resultImg.src = url;
+      downloadBtn.href = url;
+      resultSection.classList.add('visible');
+    } catch (err) {
+      errorMsg.textContent = err.message;
+      errorMsg.classList.add('visible');
+    } finally {
+      generateBtn.disabled = false;
+      spinner.classList.remove('visible');
+    }
+  });
+</script>
+</body>
+</html>
